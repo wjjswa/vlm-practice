@@ -6,7 +6,9 @@ set -e
 source ./config.sh
 mkdir -p logs results
 P="-p $GPU_PARTITION"
-prep=$(sbatch --parsable slurm/01_prep.sbatch)
+# Optional: AFTER=<jobid> bash run_all.sh  -> the whole pipeline waits until that job (e.g. the smoke test) succeeds
+DEP0=${AFTER:+--dependency=afterok:$AFTER}
+prep=$(sbatch --parsable $DEP0 slurm/01_prep.sbatch)
 base=$(sbatch --parsable $P --dependency=afterok:$prep --export=ALL,WHICH=base slurm/06_eval.sbatch)
 probes=$(sbatch --parsable $P --dependency=afterok:$prep slurm/02_probes.sbatch)
 traj=$(sbatch --parsable --dependency=afterok:$probes slurm/03_trajectories.sbatch)
