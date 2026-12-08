@@ -3,7 +3,7 @@
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=48G
+#SBATCH --mem=32G
 #SBATCH --time=03:00:00
 #SBATCH --output=logs/%x-%j.out
 # Stage 5: evaluate base, SFT and GRPO on the same held-out test images.

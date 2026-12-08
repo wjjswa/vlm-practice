@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run the WHOLE pipeline on a handful of images inside one interactive GPU session, to catch errors
 # in minutes instead of after hours. On the login node:
-#   srun -p $GPU_PARTITION --gres=gpu:1 --cpus-per-task=8 --mem=64G --time=01:00:00 --pty bash
+#   srun -p $GPU_PARTITION --gres=gpu:1 --cpus-per-task=8 --mem=32G --time=01:00:00 --pty bash
 #   bash smoke_test.sh
 set -e
 source ./config.sh; activate

@@ -97,7 +97,7 @@ sbatch slurm/00_check_gpu.sbatch    # confirms torch sees the GPU, prints memory
 
 **5. Smoke test first (strongly recommended)**: the whole pipeline on 16 images, about 20–30 minutes:
 ```bash
-srun -p gpu --gres=gpu:1 --cpus-per-task=8 --mem=64G --time=01:00:00 --pty bash
+srun -p gpu --gres=gpu:1 --cpus-per-task=8 --mem=32G --time=01:00:00 --pty bash
 bash smoke_test.sh                  # must end with: SMOKE TEST PASSED
 ```
 
