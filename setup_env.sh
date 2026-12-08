@@ -1,25 +1,21 @@
 #!/bin/bash
-# Run ONCE on the Artemis LOGIN node (it has internet; compute nodes may not).
-#   bash setup_env.sh
+# Run ONCE on the Artemis login node (it has internet):  bash setup_env.sh
+# Same toolchain as carABL: CUDA/12.4.0 + Miniconda3/4.12.0 modules, one conda env.
 set -e
 source "$(dirname "$0")/config.sh"
 mkdir -p "$WORK" "$HF_HOME" "$DATA_DIR" "$RUNS" "$(dirname "$MODEL_DIR")"
 
-# 1) Python >= 3.10. Find what Artemis offers with:  module avail python   (or: module spider python)
-#    then load it, e.g.:  module load Python/3.11.3-GCCcore-12.3.0
-#    (If modules are awkward, a Miniforge install in $WORK works too.)
-python3 --version
+set +u
+[[ $(type -t module) ]] || source /etc/profile.d/modules.sh 2>/dev/null || source /etc/profile.d/lmod.sh
+module load CUDA/12.4.0
+module load Miniconda3/4.12.0
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda env list | grep -q "^$FVCR_CONDA_ENV " || conda create -y -n "$FVCR_CONDA_ENV" python=3.11
+conda activate "$FVCR_CONDA_ENV"
+export PYTHONNOUSERSITE=1
 
-# 2) Virtual environment on Lustre
-python3 -m venv "$VENV"
-source "$VENV/bin/activate"
 pip install --upgrade pip
-
-# 3) PyTorch with CUDA. The default Linux wheel bundles CUDA 12.x; it needs a recent NVIDIA driver.
-#    Check the driver on a GPU node with nvidia-smi (slurm/00_check_gpu.sbatch) if torch can't see the GPU.
-pip install torch torchvision
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124   # matches the CUDA/12.4.0 module
 pip install -r "$PROJECT_DIR/requirements.txt"
-
-# 4) Download the model weights to Lustre
 python "$PROJECT_DIR/download_model.py"
-echo "Environment ready in $VENV"
+echo "Environment '$FVCR_CONDA_ENV' ready. Next: sbatch slurm/00_check_gpu.sbatch"

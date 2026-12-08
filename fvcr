@@ -15,7 +15,7 @@
 set -e
 
 HOST="${FVCR_HOST:-artemis}"                         # ssh alias from ~/.ssh/config
-REMOTE_DIR="${FVCR_REMOTE_DIR:-mini_forgeryvcr}"     # relative to your Artemis home
+REMOTE_DIR="${FVCR_REMOTE_DIR:-vlm-practice}"     # relative to your Artemis home
 REPO_URL="${FVCR_REPO_URL:-$(git config --get remote.origin.url 2>/dev/null)}"
 
 remote() {   # run a command on Artemis inside the project folder, with config.sh loaded
@@ -26,7 +26,7 @@ case "$1" in
   setup)
     [ -n "$REPO_URL" ] || { echo "No git remote found: set FVCR_REPO_URL or run inside your git clone"; exit 1; }
     ssh "$HOST" "[ -d ~/$REMOTE_DIR ] || git clone $REPO_URL ~/$REMOTE_DIR"
-    echo ">>> Now edit config.sh on Artemis (paths, GPU_PARTITION). Opening a shell there; run: bash setup_env.sh"
+    echo ">>> Now edit config.sh on Artemis (WORK and CASIA paths). Opening a shell there; run: bash setup_env.sh"
     ssh -t "$HOST" "cd ~/$REMOTE_DIR && exec bash -l"
     ;;
   deploy)
@@ -36,7 +36,7 @@ case "$1" in
     ssh "$HOST" "cd ~/$REMOTE_DIR && git pull --ff-only"
     ;;
   smoke)
-    remote 'mkdir -p logs && sbatch -p "$GPU_PARTITION" slurm/07_smoke.sbatch'
+    remote 'mkdir -p logs && sbatch slurm/07_smoke.sbatch'
     ;;
   run)
     remote 'bash run_all.sh'

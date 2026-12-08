@@ -1,11 +1,12 @@
 #!/bin/bash
 #SBATCH --job-name=fvcr-check
+#SBATCH --partition=gpu
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 #SBATCH --time=00:10:00
 #SBATCH --output=logs/%x-%j.out
-# Submit from the project folder:  sbatch -p $GPU_PARTITION slurm/00_check_gpu.sbatch
+# Submit from the repo root:  sbatch slurm/00_check_gpu.sbatch
 source "$SLURM_SUBMIT_DIR/config.sh"; activate
 nvidia-smi
 python - << 'PY'

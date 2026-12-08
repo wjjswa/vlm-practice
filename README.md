@@ -45,11 +45,9 @@ CASIA v2 ──► prep_data.py ──► make_tool_maps.py        (CPU)   manif
 **One-time setup**
 1. Make a GitHub repo from this folder (in WSL):
    ```bash
-   cd mini_forgeryvcr && git init && git add -A && git commit -m "mini ForgeryVCR"
-   gh repo create mini-forgeryvcr --private --source . --push     # or create it on github.com and `git push`
+   git clone https://github.com/wjjswa/vlm-practice.git && cd vlm-practice
    ```
-   For a private repo, Artemis needs read access too: add an SSH key from Artemis as a deploy key,
-   or clone over HTTPS with a personal access token.
+   The repo is public, so Artemis can clone it without keys.
 2. Add an `artemis` alias to `~/.ssh/config` in WSL. Use the same host name and username you already log in with.
    The Control* lines keep one connection open, so you type your password or passphrase once per 4 hours:
    ```
@@ -61,7 +59,7 @@ CASIA v2 ──► prep_data.py ──► make_tool_maps.py        (CPU)   manif
        ControlPath ~/.ssh/cm-%r@%h:%p
        ControlPersist 4h
    ```
-3. `./fvcr setup` clones the repo on Artemis and opens a shell there. Edit `config.sh`, then run `bash setup_env.sh`.
+3. `./fvcr setup` clones the repo to `~/vlm-practice` on Artemis and opens a shell there. Edit `config.sh`, then run `bash setup_env.sh`.
 
 **Everyday loop** (connect to the Sussex VPN first if you're off campus)
 ```bash
@@ -75,31 +73,31 @@ CASIA v2 ──► prep_data.py ──► make_tool_maps.py        (CPU)   manif
 
 ## Step by step (manual)
 
-**1. Check what GPUs you can use** (on the login node):
+**1. GPU partition**: GPU jobs use `--partition=gpu` (3-day limit), the same as your carABL project.
+CPU-only stages go to the default `general` partition (8 h). Check which GPU types it has:
 ```bash
-sinfo -o "%P %G %l %D"          # partitions, GPU types, time limits
+sinfo -p gpu -o "%P %a %l %G"
 ```
-Pick a partition with GPUs (24 GB minimum; 40–80 GB is comfortable) and note its time limit.
-If a limit is shorter than a job's `--time`, lower `--time` in `slurm/*.sbatch` (or reduce work).
+24 GB is the minimum for this project; 40–80 GB is comfortable.
 
 **2. Put the code on Artemis**, e.g. upload the folder via Open OnDemand → Files, or `git clone` your copy,
-to `~/mini_forgeryvcr`. Then edit the `EDIT` lines in `config.sh` (Lustre path, CASIA paths, `GPU_PARTITION`).
+to `~/vlm-practice`. Then edit the `EDIT` lines in `config.sh` (Lustre path, CASIA paths).
 
 **3. Get CASIA v2 + masks** into `$WORK/raw/`:
 - Images (`Au/`, `Tp/`): the revised CASIA 2.0 dataset linked from https://github.com/namtpham/casia2groundtruth
 - Masks: the same repository (`CASIA 2 Groundtruth/`, files named `<tampered_stem>_gt.png`)
 Point `CASIA_AU`, `CASIA_TP`, `CASIA_GT` in `config.sh` at those folders.
 
-**4. Build the environment** (login node, needs internet; ~15 min):
+**4. Build the environment** (login node, needs internet; ~15 min). This uses the same toolchain as carABL:
+`CUDA/12.4.0` + `Miniconda3/4.12.0` modules and a conda env called `fvcr` (`artemis_env.sh` activates it in every job):
 ```bash
-module avail python                 # load a Python >= 3.10 module first, e.g. module load Python/3.11...
-bash setup_env.sh                   # venv on Lustre + torch + requirements + model download
-sbatch -p <your_gpu_partition> slurm/00_check_gpu.sbatch     # confirms torch sees the GPU, prints memory
+bash setup_env.sh                   # conda env + torch (cu124) + requirements + model download
+sbatch slurm/00_check_gpu.sbatch    # confirms torch sees the GPU, prints memory
 ```
 
 **5. Smoke test first (strongly recommended)**: the whole pipeline on 16 images, about 20–30 minutes:
 ```bash
-srun -p <your_gpu_partition> --gres=gpu:1 --cpus-per-task=8 --mem=64G --time=01:00:00 --pty bash
+srun -p gpu --gres=gpu:1 --cpus-per-task=8 --mem=64G --time=01:00:00 --pty bash
 bash smoke_test.sh                  # must end with: SMOKE TEST PASSED
 ```
 
@@ -108,7 +106,7 @@ bash smoke_test.sh                  # must end with: SMOKE TEST PASSED
 bash run_all.sh
 squeue -u $USER                     # watch progress; logs are in logs/
 ```
-Or step by step: `sbatch slurm/01_prep.sbatch`, then `sbatch -p $GPU_PARTITION slurm/02_probes.sbatch`, etc.
+Or step by step from the repo root: `sbatch slurm/01_prep.sbatch`, then `sbatch slurm/02_probes.sbatch`, etc.
 
 **7. Results**
 ```bash
@@ -127,9 +125,11 @@ cat $RUNS/grpo/train_log.jsonl      # reward, tool calls, zoom rate, KL per GRPO
 
 ## Troubleshooting
 - **CUDA out of memory**: lower `FVCR_MAX_PIXELS` in config.sh (e.g. `$((384*384))`), lower `--r`, or use a bigger GPU.
-- **No bf16 support** (V100/T4): the code falls back to fp32, which needs ~2× memory; prefer A100/L40/H100 partitions.
+- **No bf16 support** (V100/T4): the code falls back to fp32, which needs ~2× memory; ask for an A100/L40/H100 with `--gres=gpu:<type>:1` if the partition has several types.
 - **`OSError` loading the model on a compute node**: the model must be downloaded on the login node first
   (`setup_env.sh` does this); jobs run with `HF_HUB_OFFLINE=1`.
+- **`conda: command not found` or the wrong Python in a job**: `artemis_env.sh` loads the modules and switches
+  via `base` before activating `fvcr` (the same fix carABL needed). Run `source artemis_env.sh` on a login shell to test.
 - **transformers errors about Qwen2.5-VL**: stay within the version range in `requirements.txt`.
 - **No trajectories**: probes were too weak; check `probe_scores_*.jsonl` mean scores, train probes for 2 epochs,
   or lower `--tau`.
