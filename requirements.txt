@@ -1,5 +1,5 @@
 transformers>=4.50,<4.57
-peft>=0.14
+peft>=0.14,<1.0          # peft 1.0 will drop support for transformers < 5.6
 accelerate>=1.0
 huggingface_hub
 numpy
