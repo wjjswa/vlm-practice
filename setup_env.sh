@@ -15,7 +15,9 @@ conda activate "$FVCR_CONDA_ENV"
 export PYTHONNOUSERSITE=1
 
 pip install --upgrade pip
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124   # matches the CUDA/12.4.0 module
+# cu128 wheels: run on both the A40 nodes (sm_86) and the Blackwell RTX PRO 6000 nodes (sm_120).
+# The cu124 build has no sm_120 kernels and fails there with "no kernel image is available".
+pip install --upgrade "torch>=2.7" torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -r "$PROJECT_DIR/requirements.txt"
 python "$PROJECT_DIR/download_model.py"
 echo "Environment '$FVCR_CONDA_ENV' ready. Next: sbatch slurm/00_check_gpu.sbatch"
