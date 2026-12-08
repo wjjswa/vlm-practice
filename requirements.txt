@@ -1,0 +1,7 @@
+transformers>=4.50,<4.57
+peft>=0.14
+accelerate>=1.0
+huggingface_hub
+numpy
+scipy
+pillow

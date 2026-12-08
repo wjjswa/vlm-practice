@@ -1,0 +1,67 @@
+#!/bin/bash
+# fvcr: run the whole Artemis workflow from WSL with one command each.
+#
+#   ./fvcr setup        first time only: clone the repo on Artemis and build the environment
+#   ./fvcr deploy "msg" commit + push your local changes, then git pull on Artemis
+#   ./fvcr smoke        submit the 16-image smoke test as a GPU job
+#   ./fvcr run          submit the full pipeline (all stages, chained with dependencies)
+#   ./fvcr status       your jobs in the queue + the last finished ones
+#   ./fvcr logs [name]  tail of the newest log (optionally filtered, e.g. ./fvcr logs grpo)
+#   ./fvcr results      print the base/SFT/GRPO table and copy results back to ./artemis_results
+#   ./fvcr cancel       cancel all your running/queued jobs
+#   ./fvcr shell        open an ssh session in the project folder
+#
+# Needs: an "artemis" entry in ~/.ssh/config (see README), and the Sussex VPN when off campus.
+set -e
+
+HOST="${FVCR_HOST:-artemis}"                         # ssh alias from ~/.ssh/config
+REMOTE_DIR="${FVCR_REMOTE_DIR:-mini_forgeryvcr}"     # relative to your Artemis home
+REPO_URL="${FVCR_REPO_URL:-$(git config --get remote.origin.url 2>/dev/null)}"
+
+remote() {   # run a command on Artemis inside the project folder, with config.sh loaded
+  ssh "$HOST" "cd ~/$REMOTE_DIR && source ./config.sh && $*"
+}
+
+case "$1" in
+  setup)
+    [ -n "$REPO_URL" ] || { echo "No git remote found: set FVCR_REPO_URL or run inside your git clone"; exit 1; }
+    ssh "$HOST" "[ -d ~/$REMOTE_DIR ] || git clone $REPO_URL ~/$REMOTE_DIR"
+    echo ">>> Now edit config.sh on Artemis (paths, GPU_PARTITION). Opening a shell there; run: bash setup_env.sh"
+    ssh -t "$HOST" "cd ~/$REMOTE_DIR && exec bash -l"
+    ;;
+  deploy)
+    git add -A
+    git commit -m "${2:-update}" || echo "(nothing new to commit)"
+    git push
+    ssh "$HOST" "cd ~/$REMOTE_DIR && git pull --ff-only"
+    ;;
+  smoke)
+    remote 'mkdir -p logs && sbatch -p "$GPU_PARTITION" slurm/07_smoke.sbatch'
+    ;;
+  run)
+    remote 'bash run_all.sh'
+    ;;
+  status)
+    ssh "$HOST" 'squeue -u $USER -o "%.10i %.14j %.9P %.8T %.10M %.12l %R"; echo; \
+                 sacct -u $USER -S now-2days -X --format=JobID%14,JobName%14,State%12,Elapsed,ExitCode | tail -n 15'
+    ;;
+  logs)
+    remote "f=\$(ls -t logs/*${2:-}*.out 2>/dev/null | head -1); [ -n \"\$f\" ] && { echo \"== \$f\"; tail -n ${FVCR_TAIL:-60} \"\$f\"; } || echo 'no logs yet'"
+    ;;
+  results)
+    remote 'activate && python compare.py base sft grpo'
+    mkdir -p artemis_results
+    scp -q "$HOST:~/$REMOTE_DIR/results/*.json" artemis_results/ 2>/dev/null || true
+    ssh "$HOST" "cd ~/$REMOTE_DIR && source ./config.sh && cat \$RUNS/grpo/train_log.jsonl 2>/dev/null" > artemis_results/grpo_train_log.jsonl || true
+    echo "copied to ./artemis_results"
+    ;;
+  cancel)
+    ssh "$HOST" 'scancel -u $USER && echo cancelled'
+    ;;
+  shell)
+    ssh -t "$HOST" "cd ~/$REMOTE_DIR && exec bash -l"
+    ;;
+  *)
+    sed -n '3,15p' "$0"
+    ;;
+esac
