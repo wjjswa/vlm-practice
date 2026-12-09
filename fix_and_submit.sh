@@ -8,9 +8,9 @@ cd "$(dirname "$0")"
 mkdir -p logs
 echo "== $(date) start"
 source artemis_env.sh
-pip install -q --upgrade "torch>=2.7" torchvision --index-url https://download.pytorch.org/whl/cu128
-python -c 'import torch; print("torch", torch.__version__, "arches", torch.cuda.get_arch_list())'
-python -c 'import torch; assert "sm_120" in torch.cuda.get_arch_list(), "no Blackwell kernels"'
+python -c 'import torch,sys; sys.exit(0 if torch.version.cuda=="12.8" else 1)' 2>/dev/null || pip install -q --upgrade "torch>=2.7" torchvision --index-url https://download.pytorch.org/whl/cu128
+# The login node has no GPU, so only check the build here; the GPU check job tests the real GPU.
+python -c 'import torch; print("torch", torch.__version__, "cuda", torch.version.cuda); assert torch.version.cuda.startswith("12.8"), "not the cu128 build"'
 echo "== GPU partitions now (first free one wins):"
 sinfo -p short,general,gpu -o "%P %G %t %D" | grep -i gpu || true
 # Several partitions in one job: Slurm starts it on whichever has a free GPU first.
